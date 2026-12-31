@@ -103,3 +103,7 @@
   DarwinBootPkg/Driver/DarwinBoot.inf
   pongPkg/Drivers/PongBootMemoryDxe/PongBootMemoryDxe.inf
 
+  #
+  # ACPI Tables (SM8475 baseline from Pong; to be replaced by a liuqin DSDT)
+  #
+  pong/AcpiTables.inf
