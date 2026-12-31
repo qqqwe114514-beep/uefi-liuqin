@@ -296,6 +296,9 @@ PlatformBootManagerAfterConsole ()
   WoaFillScreen (0, 0, 200);        // blue: refreshed
   gBS->Stall (10 * 1000 * 1000);
 
+  AsciiPrint ("[woa] timing stall 60s\n");
+  gBS->Stall (60 * 1000 * 1000);
+
   {
     EFI_GUID   TestGuid = { 0x7a1b2c3d, 0x4e5f, 0x6a7b, { 0x8c, 0x9d, 0x0e, 0x1f, 0x2a, 0x3b, 0x4c, 0x5d } };
     UINT32     TestValue = 0x12345678;
