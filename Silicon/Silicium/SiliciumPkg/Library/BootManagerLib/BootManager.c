@@ -139,6 +139,20 @@ WoaFillScreen (
 
 STATIC
 VOID
+WoaHoldScreen (
+  IN UINT8  R,
+  IN UINT8  G,
+  IN UINT8  B
+  )
+{
+  WoaFillScreen (R, G, B);
+  for ( ; ; ) {
+    gBS->Stall (1000 * 1000);
+  }
+}
+
+STATIC
+VOID
 WoaDirectBoot (
   VOID
   )
@@ -159,8 +173,7 @@ WoaDirectBoot (
   Status = gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleFileSystemProtocolGuid, NULL, &HandleCount, &Handles);
   AsciiPrint ("[woa] SFS handles: %r count=%u\n", Status, (UINT32)HandleCount);
   if (EFI_ERROR (Status) || HandleCount == 0) {
-    WoaFillScreen (200, 0, 0);      // red: no SimpleFileSystem handles
-    gBS->Stall (180 * 1000 * 1000);
+    WoaHoldScreen (200, 0, 0);      // red: no SimpleFileSystem handles
     return;
   }
 
@@ -207,11 +220,9 @@ WoaDirectBoot (
       ExitData = NULL;
       Status = gBS->StartImage (ImageHandle, &ExitDataSize, &ExitData);
       AsciiPrint ("[woa] StartImage returned: %r\n", Status);
-      WoaFillScreen (200, 200, 0);  // yellow: boot manager returned
-      gBS->Stall (180 * 1000 * 1000);
+      WoaHoldScreen (200, 200, 0);  // yellow: boot manager returned
     } else {
-      WoaFillScreen (200, 0, 200);  // magenta: LoadImage failed
-      gBS->Stall (180 * 1000 * 1000);
+      WoaHoldScreen (200, 0, 200);  // magenta: LoadImage failed
     }
 
     Root->Close (Root);
@@ -219,8 +230,7 @@ WoaDirectBoot (
   }
 
   if (Index == HandleCount) {
-    WoaFillScreen (255, 128, 0);    // orange: no volume had BOOTAA64.EFI
-    gBS->Stall (180 * 1000 * 1000);
+    WoaHoldScreen (255, 128, 0);    // orange: no volume had BOOTAA64.EFI
   }
 
   if (Handles != NULL) {
@@ -274,8 +284,7 @@ PlatformBootManagerAfterConsole ()
   gBS->Stall (2 * 1000 * 1000);
   WoaDirectBoot ();
   AsciiPrint ("[woa] After direct boot, returning to BDS\n");
-  WoaFillScreen (128, 128, 128);    // gray: direct boot finished without result
-  gBS->Stall (180 * 1000 * 1000);
+  WoaHoldScreen (128, 128, 128);    // gray: direct boot finished without result
 }
 
 VOID
