@@ -111,6 +111,21 @@ jobs:
       - name: build
         working-directory: uefi-liuqin
         run: python3 build_uefi.py -d liuqin -r "${TARGET}"
+      - name: debug maps
+        working-directory: uefi-liuqin
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/maps"
+          find Build \( -name 'BdsDxe.map' -o -name 'MsBootPolicy.map' -o -name 'VariableRuntimeDxe.map' -o -name 'DxeCore.map' -o -name 'BootManagerMenuApp.map' \) -type f | while read -r f; do
+            cp "$f" "${RUNNER_TEMP}/maps/$(echo "$f" | tr '/' '_')"
+          done
+          ls -la "${RUNNER_TEMP}/maps"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: liuqin-maps
+          path: ${{ runner.temp }}/maps
+          compression-level: 9
+          retention-days: 2
       - name: collect
         run: |
           set -euo pipefail

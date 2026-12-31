@@ -218,6 +218,7 @@ WoaDirectBoot (
     if (!EFI_ERROR (Status)) {
       WoaFillScreen (255, 105, 180);  // pink: LoadImage OK, about to start boot manager
       gBS->Stall (10 * 1000 * 1000);
+      gBS->SetWatchdogTimer (0, 0, 0, NULL);
       ExitDataSize = 0;
       ExitData = NULL;
       Status = gBS->StartImage (ImageHandle, &ExitDataSize, &ExitData);
