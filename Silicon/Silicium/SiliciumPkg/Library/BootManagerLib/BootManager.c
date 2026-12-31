@@ -21,6 +21,7 @@
 #include <Library/DevicePathLib.h>
 #include <Library/UefiLib.h>
 #include <Protocol/SimpleFileSystem.h>
+#include <Protocol/GraphicsOutput.h>
 
 #include <Configuration/BootDevices.h>
 
@@ -103,6 +104,41 @@ PostGopSetup (OUT EFI_GRAPHICS_OUTPUT_PROTOCOL **GopProtocol)
 
 STATIC
 VOID
+WoaFillScreen (
+  IN UINT8  R,
+  IN UINT8  G,
+  IN UINT8  B
+  )
+{
+  EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL Pixel;
+
+  if (EFI_ERROR (gBS->LocateProtocol (&gEfiGraphicsOutputProtocolGuid, NULL, (VOID **)&Gop)) ||
+      (Gop == NULL) || (Gop->Mode == NULL) || (Gop->Mode->Info == NULL))
+  {
+    return;
+  }
+
+  Pixel.Blue     = B;
+  Pixel.Green    = G;
+  Pixel.Red      = R;
+  Pixel.Reserved = 0;
+  Gop->Blt (
+         Gop,
+         &Pixel,
+         EfiBltVideoFill,
+         0,
+         0,
+         0,
+         0,
+         Gop->Mode->Info->HorizontalResolution,
+         Gop->Mode->Info->VerticalResolution,
+         0
+         );
+}
+
+STATIC
+VOID
 WoaDirectBoot (
   VOID
   )
@@ -123,6 +159,8 @@ WoaDirectBoot (
   Status = gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleFileSystemProtocolGuid, NULL, &HandleCount, &Handles);
   AsciiPrint ("[woa] SFS handles: %r count=%u\n", Status, (UINT32)HandleCount);
   if (EFI_ERROR (Status) || HandleCount == 0) {
+    WoaFillScreen (200, 0, 0);      // red: no SimpleFileSystem handles
+    gBS->Stall (15 * 1000 * 1000);
     return;
   }
 
@@ -164,10 +202,20 @@ WoaDirectBoot (
       ExitData = NULL;
       Status = gBS->StartImage (ImageHandle, &ExitDataSize, &ExitData);
       AsciiPrint ("[woa] StartImage returned: %r\n", Status);
+      WoaFillScreen (200, 200, 0);  // yellow: boot manager returned
+      gBS->Stall (15 * 1000 * 1000);
+    } else {
+      WoaFillScreen (200, 0, 200);  // magenta: LoadImage failed
+      gBS->Stall (15 * 1000 * 1000);
     }
 
     Root->Close (Root);
     break;
+  }
+
+  if (Index == HandleCount) {
+    WoaFillScreen (255, 128, 0);    // orange: no volume had BOOTAA64.EFI
+    gBS->Stall (15 * 1000 * 1000);
   }
 
   if (Handles != NULL) {
@@ -185,8 +233,11 @@ PlatformBootManagerAfterConsole ()
   AsciiPrint ("\n[woa] AfterConsole: connecting all...\n");
   EfiBootManagerConnectAll ();
   AsciiPrint ("[woa] refreshing boot options...\n");
+  WoaFillScreen (0, 128, 0);        // green: connected
   EfiBootManagerRefreshAllBootOption ();
   AsciiPrint ("[woa] boot options refreshed\n");
+  WoaFillScreen (0, 0, 200);        // blue: refreshed
+  gBS->Stall (5 * 1000 * 1000);
 
   // Post Setup GOP
   PostGopSetup (&GopProtocol);
@@ -213,7 +264,11 @@ PlatformBootManagerAfterConsole ()
   DeviceBootManagerAfterConsole ();
 
   AsciiPrint ("[woa] direct boot scan...\n");
+  WoaFillScreen (0, 200, 200);      // cyan: direct boot scan start
+  gBS->Stall (3 * 1000 * 1000);
   WoaDirectBoot ();
+  AsciiPrint ("[woa] After direct boot, returning to BDS\n");
+  gBS->Stall (20 * 1000 * 1000);
 }
 
 VOID
