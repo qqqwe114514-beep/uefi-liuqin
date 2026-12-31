@@ -44,8 +44,12 @@ PlatformBootManagerBeforeConsole ()
   // Dispatch Deferred Images
   EfiBootManagerDispatchDeferredImages ();
 
-  // Register Boot Options
-  MsBootOptionsLibRegisterDefaultBootOptions ();
+  //
+  // [woa] Skip the MsBootPolicy/USB-storage FV boot options. BDS will auto-enumerate
+  // the SimpleFileSystem handles (see EfiBootManagerRefreshAllBootOption below) and
+  // boot \EFI\BOOT\BOOTAA64.EFI directly (pure BDS bring-up path for Windows/WinPE).
+  //
+  // MsBootOptionsLibRegisterDefaultBootOptions ();
 
   // Register Console Variables
   EfiBootManagerUpdateConsoleVariable (ConIn,  (EFI_DEVICE_PATH_PROTOCOL *)&KeypadDevicePath,  NULL);
@@ -100,6 +104,10 @@ PlatformBootManagerAfterConsole ()
 {
   EFI_STATUS                    Status      = EFI_SUCCESS;
   EFI_GRAPHICS_OUTPUT_PROTOCOL *GopProtocol = NULL;
+
+  AsciiPrint ("\n[woa] AfterConsole: refreshing boot options...\n");
+  EfiBootManagerRefreshAllBootOption ();
+  AsciiPrint ("[woa] boot options refreshed\n");
 
   // Post Setup GOP
   PostGopSetup (&GopProtocol);
