@@ -39,6 +39,13 @@ STATIC UINTN YPos = 0;
 //
 STATIC CONST CHAR8 *ComboMessage = "[Volume Up] Boot Manager";
 
+//
+// EFI_EVENT_GROUP_READY_TO_BOOT (7CE88FB3-4BD7-4679-87A8-A4A4350DE5D6)
+//
+STATIC CONST EFI_GUID  mWoaReadyToBootGuid = {
+  0x7ce88fb3, 0x4bd7, 0x4679, { 0x87, 0xa8, 0xa4, 0x35, 0x0d, 0xe5, 0xd6, 0x43 }
+};
+
 VOID
 EFIAPI
 PlatformBootManagerBeforeConsole ()
@@ -227,7 +234,7 @@ WoaDirectBoot (
         NULL,
         0
         );
-      St = EfiBootManagerAddLoadOptionVariable (&Opt, (UINTN)-1);
+      St = EfiBootManagerAddLoadOptionVariable (&Opt, (UINTN)0);
       AsciiPrint ("[woa] AddLoadOptionVariable: %r\n", St);
       if (!EFI_ERROR (St)) {
         UINT16  Cur = (UINT16)Opt.OptionNumber;
@@ -248,6 +255,7 @@ WoaDirectBoot (
     if (!EFI_ERROR (Status)) {
       WoaFillScreen (255, 105, 180);  // pink: LoadImage OK, about to start boot manager
       gBS->Stall (10 * 1000 * 1000);
+      EfiEventGroupSignal ((EFI_GUID *)&mWoaReadyToBootGuid);
       gBS->SetWatchdogTimer (0, 0, 0, NULL);
       ExitDataSize = 0;
       ExitData = NULL;
