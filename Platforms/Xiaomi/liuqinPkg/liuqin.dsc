@@ -42,6 +42,14 @@
 !endif
 
   #
+  # 1 = keep the UniXNU/DarwinBoot iPadOS boot path (default)
+  # 0 = pure BDS build for Windows 11 ARM64 (WinPE/Windows) bring-up
+  #
+!ifndef LIUQIN_WITH_UNIXNU
+  DEFINE LIUQIN_WITH_UNIXNU = 1
+!endif
+
+  #
   # 0 = SM8475
   # 1 = SM8475    (Overclocked)
   # 2 = SM7475-AB
@@ -98,10 +106,12 @@
   ConfigurationMapLib|liuqinPkg/Library/ConfigurationMapLib/ConfigurationMapLib.inf
 
 [Components]
+!if $(LIUQIN_WITH_UNIXNU) == 1
   UniXNUPkg/Application/UniXNU/UniXNU.inf
   UniXNUPkg/Driver/UniXNUDxe/UniXNUDxe.inf
   DarwinBootPkg/Driver/DarwinBoot.inf
   pongPkg/Drivers/PongBootMemoryDxe/PongBootMemoryDxe.inf
+!endif
 
   #
   # ACPI Tables (SM8475 baseline from Pong; to be replaced by a liuqin DSDT)
