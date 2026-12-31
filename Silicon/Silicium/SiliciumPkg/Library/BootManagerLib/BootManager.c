@@ -18,6 +18,9 @@
 #include <Library/BootGraphicsLib.h>
 #include <Library/BootGraphics.h>
 #include <Library/PrintLib.h>
+#include <Library/DevicePathLib.h>
+#include <Library/UefiLib.h>
+#include <Protocol/SimpleFileSystem.h>
 
 #include <Configuration/BootDevices.h>
 
@@ -98,6 +101,80 @@ PostGopSetup (OUT EFI_GRAPHICS_OUTPUT_PROTOCOL **GopProtocol)
   *GopProtocol = LocalGopProtocol;
 }
 
+STATIC
+VOID
+WoaDirectBoot (
+  VOID
+  )
+{
+  EFI_STATUS                       Status;
+  EFI_HANDLE                      *Handles = NULL;
+  UINTN                            HandleCount = 0;
+  UINTN                            Index;
+  EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *Fs;
+  EFI_FILE_PROTOCOL               *Root;
+  EFI_FILE_PROTOCOL               *File;
+  EFI_DEVICE_PATH_PROTOCOL        *FilePath;
+  EFI_HANDLE                       ImageHandle;
+  UINTN                            ExitDataSize;
+  CHAR16                          *ExitData;
+  CHAR16                          *BootPath = L"\\EFI\\BOOT\\BOOTAA64.EFI";
+
+  Status = gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleFileSystemProtocolGuid, NULL, &HandleCount, &Handles);
+  AsciiPrint ("[woa] SFS handles: %r count=%u\n", Status, (UINT32)HandleCount);
+  if (EFI_ERROR (Status) || HandleCount == 0) {
+    return;
+  }
+
+  for (Index = 0; Index < HandleCount; Index++) {
+    Root = NULL;
+    File = NULL;
+    Status = gBS->HandleProtocol (Handles[Index], &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs);
+    if (EFI_ERROR (Status)) {
+      continue;
+    }
+
+    Status = Fs->OpenVolume (Fs, &Root);
+    if (EFI_ERROR (Status)) {
+      AsciiPrint ("[woa] FS[%u] OpenVolume: %r\n", (UINT32)Index, Status);
+      continue;
+    }
+
+    Status = Root->Open (Root, &File, BootPath, EFI_FILE_MODE_READ, 0);
+    if (EFI_ERROR (Status)) {
+      AsciiPrint ("[woa] FS[%u] no BOOTAA64.EFI (%r)\n", (UINT32)Index, Status);
+      Root->Close (Root);
+      continue;
+    }
+    File->Close (File);
+
+    AsciiPrint ("[woa] FS[%u] has BOOTAA64.EFI, loading...\n", (UINT32)Index);
+    FilePath = FileDevicePath (Handles[Index], BootPath);
+    if (FilePath == NULL) {
+      AsciiPrint ("[woa] FileDevicePath failed\n");
+      Root->Close (Root);
+      continue;
+    }
+
+    ImageHandle = NULL;
+    Status = gBS->LoadImage (TRUE, gImageHandle, FilePath, NULL, 0, &ImageHandle);
+    AsciiPrint ("[woa] LoadImage: %r\n", Status);
+    if (!EFI_ERROR (Status)) {
+      ExitDataSize = 0;
+      ExitData = NULL;
+      Status = gBS->StartImage (ImageHandle, &ExitDataSize, &ExitData);
+      AsciiPrint ("[woa] StartImage returned: %r\n", Status);
+    }
+
+    Root->Close (Root);
+    break;
+  }
+
+  if (Handles != NULL) {
+    FreePool (Handles);
+  }
+}
+
 VOID
 EFIAPI
 PlatformBootManagerAfterConsole ()
@@ -105,7 +182,9 @@ PlatformBootManagerAfterConsole ()
   EFI_STATUS                    Status      = EFI_SUCCESS;
   EFI_GRAPHICS_OUTPUT_PROTOCOL *GopProtocol = NULL;
 
-  AsciiPrint ("\n[woa] AfterConsole: refreshing boot options...\n");
+  AsciiPrint ("\n[woa] AfterConsole: connecting all...\n");
+  EfiBootManagerConnectAll ();
+  AsciiPrint ("[woa] refreshing boot options...\n");
   EfiBootManagerRefreshAllBootOption ();
   AsciiPrint ("[woa] boot options refreshed\n");
 
@@ -132,6 +211,9 @@ PlatformBootManagerAfterConsole ()
 
   // Execute Secondary After Console
   DeviceBootManagerAfterConsole ();
+
+  AsciiPrint ("[woa] direct boot scan...\n");
+  WoaDirectBoot ();
 }
 
 VOID
