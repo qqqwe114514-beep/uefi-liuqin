@@ -160,9 +160,12 @@ WoaDirectBoot (
   AsciiPrint ("[woa] SFS handles: %r count=%u\n", Status, (UINT32)HandleCount);
   if (EFI_ERROR (Status) || HandleCount == 0) {
     WoaFillScreen (200, 0, 0);      // red: no SimpleFileSystem handles
-    gBS->Stall (15 * 1000 * 1000);
+    gBS->Stall (180 * 1000 * 1000);
     return;
   }
+
+  WoaFillScreen (220, 220, 220);    // white: SFS handles exist
+  gBS->Stall (3 * 1000 * 1000);
 
   for (Index = 0; Index < HandleCount; Index++) {
     Root = NULL;
@@ -187,6 +190,8 @@ WoaDirectBoot (
     File->Close (File);
 
     AsciiPrint ("[woa] FS[%u] has BOOTAA64.EFI, loading...\n", (UINT32)Index);
+    WoaFillScreen (200, 0, 200);    // magenta flash: found BOOTAA64.EFI
+    gBS->Stall (2 * 1000 * 1000);
     FilePath = FileDevicePath (Handles[Index], BootPath);
     if (FilePath == NULL) {
       AsciiPrint ("[woa] FileDevicePath failed\n");
@@ -203,10 +208,10 @@ WoaDirectBoot (
       Status = gBS->StartImage (ImageHandle, &ExitDataSize, &ExitData);
       AsciiPrint ("[woa] StartImage returned: %r\n", Status);
       WoaFillScreen (200, 200, 0);  // yellow: boot manager returned
-      gBS->Stall (15 * 1000 * 1000);
+      gBS->Stall (180 * 1000 * 1000);
     } else {
       WoaFillScreen (200, 0, 200);  // magenta: LoadImage failed
-      gBS->Stall (15 * 1000 * 1000);
+      gBS->Stall (180 * 1000 * 1000);
     }
 
     Root->Close (Root);
@@ -215,7 +220,7 @@ WoaDirectBoot (
 
   if (Index == HandleCount) {
     WoaFillScreen (255, 128, 0);    // orange: no volume had BOOTAA64.EFI
-    gBS->Stall (15 * 1000 * 1000);
+    gBS->Stall (180 * 1000 * 1000);
   }
 
   if (Handles != NULL) {
@@ -234,10 +239,11 @@ PlatformBootManagerAfterConsole ()
   EfiBootManagerConnectAll ();
   AsciiPrint ("[woa] refreshing boot options...\n");
   WoaFillScreen (0, 128, 0);        // green: connected
+  gBS->Stall (2 * 1000 * 1000);
   EfiBootManagerRefreshAllBootOption ();
   AsciiPrint ("[woa] boot options refreshed\n");
   WoaFillScreen (0, 0, 200);        // blue: refreshed
-  gBS->Stall (5 * 1000 * 1000);
+  gBS->Stall (2 * 1000 * 1000);
 
   // Post Setup GOP
   PostGopSetup (&GopProtocol);
@@ -265,10 +271,11 @@ PlatformBootManagerAfterConsole ()
 
   AsciiPrint ("[woa] direct boot scan...\n");
   WoaFillScreen (0, 200, 200);      // cyan: direct boot scan start
-  gBS->Stall (3 * 1000 * 1000);
+  gBS->Stall (2 * 1000 * 1000);
   WoaDirectBoot ();
   AsciiPrint ("[woa] After direct boot, returning to BDS\n");
-  gBS->Stall (20 * 1000 * 1000);
+  WoaFillScreen (128, 128, 128);    // gray: direct boot finished without result
+  gBS->Stall (180 * 1000 * 1000);
 }
 
 VOID
