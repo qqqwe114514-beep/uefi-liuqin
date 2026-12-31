@@ -165,9 +165,7 @@ WoaDirectBoot (
   EFI_FILE_PROTOCOL               *Root;
   EFI_FILE_PROTOCOL               *File;
   EFI_DEVICE_PATH_PROTOCOL        *FilePath;
-  EFI_HANDLE                       ImageHandle;
-  UINTN                            ExitDataSize;
-  CHAR16                          *ExitData;
+  EFI_BOOT_MANAGER_LOAD_OPTION     BootOption;
   CHAR16                          *BootPath = L"\\EFI\\BOOT\\BOOTAA64.EFI";
 
   Status = gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleFileSystemProtocolGuid, NULL, &HandleCount, &Handles);
@@ -202,7 +200,7 @@ WoaDirectBoot (
     }
     File->Close (File);
 
-    AsciiPrint ("[woa] FS[%u] has BOOTAA64.EFI, loading...\n", (UINT32)Index);
+    AsciiPrint ("[woa] FS[%u] has BOOTAA64.EFI, booting via EfiBootManagerBoot\n", (UINT32)Index);
     WoaFillScreen (200, 0, 200);    // magenta: found BOOTAA64.EFI
     gBS->Stall (10 * 1000 * 1000);
     FilePath = FileDevicePath (Handles[Index], BootPath);
@@ -212,20 +210,19 @@ WoaDirectBoot (
       continue;
     }
 
-    ImageHandle = NULL;
-    Status = gBS->LoadImage (TRUE, gImageHandle, FilePath, NULL, 0, &ImageHandle);
-    AsciiPrint ("[woa] LoadImage: %r\n", Status);
-    if (!EFI_ERROR (Status)) {
-      WoaFillScreen (255, 105, 180);  // pink: LoadImage OK, about to start boot manager
-      gBS->Stall (10 * 1000 * 1000);
-      ExitDataSize = 0;
-      ExitData = NULL;
-      Status = gBS->StartImage (ImageHandle, &ExitDataSize, &ExitData);
-      AsciiPrint ("[woa] StartImage returned: %r\n", Status);
-      WoaHoldScreen (200, 200, 0);  // yellow: boot manager returned
-    } else {
-      WoaHoldScreen (200, 0, 200);  // magenta: LoadImage failed
-    }
+    EfiBootManagerInitializeLoadOption (
+      &BootOption,
+      LoadOptionNumberUnassigned,
+      LoadOptionTypeBoot,
+      LOAD_OPTION_ACTIVE,
+      L"Windows PE (liuqin)",
+      FilePath,
+      NULL,
+      0
+      );
+    EfiBootManagerBoot (&BootOption);
+    AsciiPrint ("[woa] EfiBootManagerBoot returned: %r\n", BootOption.Status);
+    WoaHoldScreen (200, 200, 0);    // yellow: boot manager returned
 
     Root->Close (Root);
     break;
