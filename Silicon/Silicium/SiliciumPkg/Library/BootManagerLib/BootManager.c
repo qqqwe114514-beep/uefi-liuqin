@@ -22,6 +22,7 @@
 #include <Library/UefiLib.h>
 #include <Protocol/SimpleFileSystem.h>
 #include <Protocol/GraphicsOutput.h>
+#include <Guid/GlobalVariable.h>
 
 #include <Configuration/BootDevices.h>
 
@@ -210,6 +211,35 @@ WoaDirectBoot (
       AsciiPrint ("[woa] FileDevicePath failed\n");
       Root->Close (Root);
       continue;
+    }
+
+    {
+      EFI_BOOT_MANAGER_LOAD_OPTION  Opt;
+      EFI_STATUS                    St;
+
+      EfiBootManagerInitializeLoadOption (
+        &Opt,
+        LoadOptionNumberUnassigned,
+        LoadOptionTypeBoot,
+        LOAD_OPTION_ACTIVE,
+        L"Windows PE (liuqin)",
+        FilePath,
+        NULL,
+        0
+        );
+      St = EfiBootManagerAddLoadOptionVariable (&Opt, (UINTN)-1);
+      AsciiPrint ("[woa] AddLoadOptionVariable: %r\n", St);
+      if (!EFI_ERROR (St)) {
+        UINT16  Cur = (UINT16)Opt.OptionNumber;
+        St = gRT->SetVariable (
+                    L"BootCurrent",
+                    &gEfiGlobalVariableGuid,
+                    EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
+                    sizeof (Cur),
+                    &Cur
+                    );
+        AsciiPrint ("[woa] set BootCurrent=%u: %r\n", Cur, St);
+      }
     }
 
     ImageHandle = NULL;
