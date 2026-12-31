@@ -14,7 +14,7 @@
 //
 // Save Limits
 //
-#define MAX_LOADER_RANGES 64
+#define MAX_LOADER_RANGES 256
 
 //
 // Functions

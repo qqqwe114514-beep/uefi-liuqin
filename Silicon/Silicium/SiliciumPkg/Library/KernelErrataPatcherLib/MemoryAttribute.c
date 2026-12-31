@@ -37,12 +37,17 @@ SetWinloadProtection (IN BOOLEAN Enable)
     return EFI_INVALID_PARAMETER;
   }
 
-  // Set Memory Length
-  UINTN WinloadLength = ALIGN_VALUE ((mWinloadEnd - mWinloadBase), EFI_PAGE_SIZE);
+  //
+  // Germanium (Windows 11 24H2/25H2) winload: TransferToKernelOffset (0x80) < ShellCodeSize (0x440),
+  // so the injected shell code at (mWinloadBase + 0x80 - 0x440) lands in the PE header page at
+  // mWinloadBase - 0x1000, which is mapped RO+XP. Cover that page and clear RO|XP when unprotecting.
+  //
+  EFI_PHYSICAL_ADDRESS PatchBase = (mWinloadBase >= EFI_PAGE_SIZE) ? (mWinloadBase - EFI_PAGE_SIZE) : mWinloadBase;
+  UINTN WinloadLength = ALIGN_VALUE ((mWinloadEnd - PatchBase), EFI_PAGE_SIZE);
 
   // Set / Clear Read-Only Memory Attribute
-  return Enable ? mMemoryAttributeProtocol->SetMemoryAttributes   (mMemoryAttributeProtocol, mWinloadBase, WinloadLength, EFI_MEMORY_RO)
-                : mMemoryAttributeProtocol->ClearMemoryAttributes (mMemoryAttributeProtocol, mWinloadBase, WinloadLength, EFI_MEMORY_RO);
+  return Enable ? mMemoryAttributeProtocol->SetMemoryAttributes   (mMemoryAttributeProtocol, PatchBase, WinloadLength, EFI_MEMORY_RO)
+                : mMemoryAttributeProtocol->ClearMemoryAttributes (mMemoryAttributeProtocol, PatchBase, WinloadLength, EFI_MEMORY_RO | EFI_MEMORY_XP);
 }
 
 EFI_STATUS
