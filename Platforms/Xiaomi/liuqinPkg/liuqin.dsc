@@ -46,7 +46,7 @@
   # 0 = pure BDS build for Windows 11 ARM64 (WinPE/Windows) bring-up
   #
 !ifndef LIUQIN_WITH_UNIXNU
-  DEFINE LIUQIN_WITH_UNIXNU = 1
+  DEFINE LIUQIN_WITH_UNIXNU = 0
 !endif
 
   #
