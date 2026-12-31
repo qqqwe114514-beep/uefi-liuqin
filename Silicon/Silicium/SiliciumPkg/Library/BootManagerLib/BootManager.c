@@ -178,7 +178,7 @@ WoaDirectBoot (
   }
 
   WoaFillScreen (220, 220, 220);    // white: SFS handles exist
-  gBS->Stall (3 * 1000 * 1000);
+  gBS->Stall (10 * 1000 * 1000);
 
   for (Index = 0; Index < HandleCount; Index++) {
     Root = NULL;
@@ -203,8 +203,8 @@ WoaDirectBoot (
     File->Close (File);
 
     AsciiPrint ("[woa] FS[%u] has BOOTAA64.EFI, loading...\n", (UINT32)Index);
-    WoaFillScreen (200, 0, 200);    // magenta flash: found BOOTAA64.EFI
-    gBS->Stall (2 * 1000 * 1000);
+    WoaFillScreen (200, 0, 200);    // magenta: found BOOTAA64.EFI
+    gBS->Stall (10 * 1000 * 1000);
     FilePath = FileDevicePath (Handles[Index], BootPath);
     if (FilePath == NULL) {
       AsciiPrint ("[woa] FileDevicePath failed\n");
@@ -216,6 +216,8 @@ WoaDirectBoot (
     Status = gBS->LoadImage (TRUE, gImageHandle, FilePath, NULL, 0, &ImageHandle);
     AsciiPrint ("[woa] LoadImage: %r\n", Status);
     if (!EFI_ERROR (Status)) {
+      WoaFillScreen (255, 105, 180);  // pink: LoadImage OK, about to start boot manager
+      gBS->Stall (10 * 1000 * 1000);
       ExitDataSize = 0;
       ExitData = NULL;
       Status = gBS->StartImage (ImageHandle, &ExitDataSize, &ExitData);
@@ -249,11 +251,11 @@ PlatformBootManagerAfterConsole ()
   EfiBootManagerConnectAll ();
   AsciiPrint ("[woa] refreshing boot options...\n");
   WoaFillScreen (0, 128, 0);        // green: connected
-  gBS->Stall (2 * 1000 * 1000);
+  gBS->Stall (10 * 1000 * 1000);
   EfiBootManagerRefreshAllBootOption ();
   AsciiPrint ("[woa] boot options refreshed\n");
   WoaFillScreen (0, 0, 200);        // blue: refreshed
-  gBS->Stall (2 * 1000 * 1000);
+  gBS->Stall (10 * 1000 * 1000);
 
   // Post Setup GOP
   PostGopSetup (&GopProtocol);
@@ -281,7 +283,7 @@ PlatformBootManagerAfterConsole ()
 
   AsciiPrint ("[woa] direct boot scan...\n");
   WoaFillScreen (0, 200, 200);      // cyan: direct boot scan start
-  gBS->Stall (2 * 1000 * 1000);
+  gBS->Stall (10 * 1000 * 1000);
   WoaDirectBoot ();
   AsciiPrint ("[woa] After direct boot, returning to BDS\n");
   WoaHoldScreen (128, 128, 128);    // gray: direct boot finished without result
