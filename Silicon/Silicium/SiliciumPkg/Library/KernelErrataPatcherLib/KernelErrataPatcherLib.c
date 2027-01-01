@@ -12,7 +12,6 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/ErrataPatchesLib.h>
 #include <Library/PerformanceLib.h>
-#include <Protocol/GraphicsOutput.h>
 
 #include "KernelErrataPatcherLib.h"
 
@@ -27,41 +26,6 @@ STATIC EFI_EXIT_BOOT_SERVICES mOrigExitBootServices = NULL;
 //
 extern EFI_PHYSICAL_ADDRESS mWinloadBase;
 extern EFI_PHYSICAL_ADDRESS mWinloadEnd;
-
-STATIC
-VOID
-KepPaintScreen (
-  IN UINT8  R,
-  IN UINT8  G,
-  IN UINT8  B
-  )
-{
-  EFI_GRAPHICS_OUTPUT_PROTOCOL  *Gop;
-  EFI_GRAPHICS_OUTPUT_BLT_PIXEL Pixel;
-
-  if (EFI_ERROR (gBS->LocateProtocol (&gEfiGraphicsOutputProtocolGuid, NULL, (VOID **)&Gop)) ||
-      (Gop == NULL) || (Gop->Mode == NULL) || (Gop->Mode->Info == NULL))
-  {
-    return;
-  }
-
-  Pixel.Red      = R;
-  Pixel.Green    = G;
-  Pixel.Blue     = B;
-  Pixel.Reserved = 0;
-  Gop->Blt (
-         Gop,
-         &Pixel,
-         EfiBltVideoFill,
-         0,
-         0,
-         0,
-         0,
-         Gop->Mode->Info->HorizontalResolution,
-         Gop->Mode->Info->VerticalResolution,
-         0
-         );
-}
 
 STATIC
 BOOLEAN
@@ -121,10 +85,6 @@ KepAllocatePagesHook (
   gBS->Hdr.CRC32 = 0;
   gBS->CalculateCrc32 (gBS, sizeof (EFI_BOOT_SERVICES), &gBS->Hdr.CRC32);
 
-  // [woa-diag] Stage 2: winload image detected. Orange + 20s.
-  KepPaintScreen (255, 128, 0);
-  gBS->Stall (20 * 1000 * 1000);
-
   // Show Winload .text Memory Range
   DEBUG ((EFI_D_WARN, "[KEP] Winload .text Memory Range = 0x%p - 0x%p\n", mWinloadBase, mWinloadEnd));
 
@@ -163,10 +123,6 @@ KepExitBootServicesHook (
   // Calculate new CRC32
   gBS->Hdr.CRC32 = 0;
   gBS->CalculateCrc32 (gBS, sizeof (EFI_BOOT_SERVICES), &gBS->Hdr.CRC32);
-
-  // [woa-diag] Stage 3: ExitBootServices reached. Blue + 40s.
-  KepPaintScreen (0, 0, 255);
-  gBS->Stall (40 * 1000 * 1000);
 
   // Verify Winload Memory Range
   if (mWinloadBase == 0 || mWinloadEnd == 0) {
@@ -217,10 +173,6 @@ ReadyToBootHandler (
   // Calculate new CRC32
   gBS->Hdr.CRC32 = 0;
   gBS->CalculateCrc32 (gBS, sizeof (EFI_BOOT_SERVICES), &gBS->Hdr.CRC32);
-
-  // [woa-diag] Stage 1: ReadyToBoot handler installed. Yellow + 10s.
-  KepPaintScreen (255, 255, 0);
-  gBS->Stall (10 * 1000 * 1000);
 
   // Close Event
   gBS->CloseEvent (Event);
