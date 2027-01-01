@@ -40,10 +40,11 @@ STATIC UINTN YPos = 0;
 STATIC CONST CHAR8 *ComboMessage = "[Volume Up] Boot Manager";
 
 //
-// EFI_EVENT_GROUP_READY_TO_BOOT (7CE88FB3-4BD7-4679-87A8-A4A4350DE5D6)
+// EFI_EVENT_GROUP_READY_TO_BOOT (7CE88FB3-4BD7-4679-87A8-A8D8DEE50D2B)
+// Defined by UEFI spec / MdePkg Guid/EventGroup.h gEfiEventReadyToBootGuid.
 //
 STATIC CONST EFI_GUID  mWoaReadyToBootGuid = {
-  0x7ce88fb3, 0x4bd7, 0x4679, { 0x87, 0xa8, 0xa4, 0x35, 0x0d, 0xe5, 0xd6, 0x43 }
+  0x7ce88fb3, 0x4bd7, 0x4679, { 0x87, 0xa8, 0xa8, 0xd8, 0xde, 0xe5, 0x0d, 0x2b }
 };
 
 VOID
