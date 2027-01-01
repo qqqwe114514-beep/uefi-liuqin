@@ -12,6 +12,7 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/ErrataPatchesLib.h>
 #include <Library/PerformanceLib.h>
+#include <Protocol/GraphicsOutput.h>
 
 #include "KernelErrataPatcherLib.h"
 
@@ -26,6 +27,44 @@ STATIC EFI_EXIT_BOOT_SERVICES mOrigExitBootServices = NULL;
 //
 extern EFI_PHYSICAL_ADDRESS mWinloadBase;
 extern EFI_PHYSICAL_ADDRESS mWinloadEnd;
+
+STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL *mKepDiagGop = NULL;
+
+STATIC
+VOID
+KepPaintScreen (
+  IN UINT8  R,
+  IN UINT8  G,
+  IN UINT8  B
+  )
+{
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL Pixel;
+
+  if (mKepDiagGop == NULL) {
+    if (EFI_ERROR (gBS->LocateProtocol (&gEfiGraphicsOutputProtocolGuid, NULL, (VOID **)&mKepDiagGop)) ||
+        (mKepDiagGop->Mode == NULL) || (mKepDiagGop->Mode->Info == NULL))
+    {
+      return;
+    }
+  }
+
+  Pixel.Red      = R;
+  Pixel.Green    = G;
+  Pixel.Blue     = B;
+  Pixel.Reserved = 0;
+  mKepDiagGop->Blt (
+                    mKepDiagGop,
+                    &Pixel,
+                    EfiBltVideoFill,
+                    0,
+                    0,
+                    0,
+                    0,
+                    mKepDiagGop->Mode->Info->HorizontalResolution,
+                    mKepDiagGop->Mode->Info->VerticalResolution,
+                    0
+                    );
+}
 
 STATIC
 BOOLEAN
@@ -85,6 +124,10 @@ KepAllocatePagesHook (
   gBS->Hdr.CRC32 = 0;
   gBS->CalculateCrc32 (gBS, sizeof (EFI_BOOT_SERVICES), &gBS->Hdr.CRC32);
 
+  // [woa-stage] Winload detected: orange + 30s.
+  KepPaintScreen (255, 128, 0);
+  gBS->Stall (30 * 1000 * 1000);
+
   // Show Winload .text Memory Range
   DEBUG ((EFI_D_WARN, "[KEP] Winload .text Memory Range = 0x%p - 0x%p\n", mWinloadBase, mWinloadEnd));
 
@@ -123,6 +166,10 @@ KepExitBootServicesHook (
   // Calculate new CRC32
   gBS->Hdr.CRC32 = 0;
   gBS->CalculateCrc32 (gBS, sizeof (EFI_BOOT_SERVICES), &gBS->Hdr.CRC32);
+
+  // [woa-stage] ExitBootServices reached: blue + 30s.
+  KepPaintScreen (0, 0, 255);
+  gBS->Stall (30 * 1000 * 1000);
 
   // Verify Winload Memory Range
   if (mWinloadBase == 0 || mWinloadEnd == 0) {
@@ -173,6 +220,10 @@ ReadyToBootHandler (
   // Calculate new CRC32
   gBS->Hdr.CRC32 = 0;
   gBS->CalculateCrc32 (gBS, sizeof (EFI_BOOT_SERVICES), &gBS->Hdr.CRC32);
+
+  // [woa-stage] ReadyToBoot handler installed: yellow + 5s.
+  KepPaintScreen (255, 255, 0);
+  gBS->Stall (5 * 1000 * 1000);
 
   // Close Event
   gBS->CloseEvent (Event);
