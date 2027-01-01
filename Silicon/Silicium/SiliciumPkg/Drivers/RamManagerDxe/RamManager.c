@@ -212,8 +212,16 @@ ManageRam (
 
   // Go thru each Memory Range
   for (UINT8 i = 0; i < MemoryRangeCount; i++) {
+    EFI_PHYSICAL_ADDRESS RangeEnd = MemoryRange[i].Address + MemoryRange[i].Length;
+    // [woa] cap usable RAM below 4GB
+    if (MemoryRange[i].Address >= 0x100000000ULL) {
+      continue;
+    }
+    if (RangeEnd > 0x100000000ULL) {
+      RangeEnd = 0x100000000ULL;
+    }
     // Parse Memory Range
-    ParseMemoryRange (MemoryRange[i].Address, (EFI_PHYSICAL_ADDRESS)(MemoryRange[i].Address + MemoryRange[i].Length));
+    ParseMemoryRange (MemoryRange[i].Address, RangeEnd);
   }
 
 cleanup:
