@@ -22,6 +22,7 @@
 #include <Library/UefiLib.h>
 #include <Protocol/SimpleFileSystem.h>
 #include <Protocol/GraphicsOutput.h>
+#include <Protocol/LoadedImage.h>
 #include <Guid/GlobalVariable.h>
 
 #include <Configuration/BootDevices.h>
@@ -254,9 +255,25 @@ WoaDirectBoot (
     Status = gBS->LoadImage (TRUE, gImageHandle, FilePath, NULL, 0, &ImageHandle);
     AsciiPrint ("[woa] LoadImage: %r\n", Status);
     if (!EFI_ERROR (Status)) {
+      EFI_LOADED_IMAGE_PROTOCOL *SelfImage = NULL;
+      EFI_LOADED_IMAGE_PROTOCOL *BootImage = NULL;
+      EFI_ALLOCATE_PAGES         AllocBefore;
+      EFI_ALLOCATE_PAGES         AllocAfter;
+
       WoaFillScreen (255, 105, 180);  // pink: LoadImage OK, about to start boot manager
       gBS->Stall (10 * 1000 * 1000);
+      // [woa-diag] Print image bases so an exception PC can be attributed to a module.
+      gBS->HandleProtocol (gImageHandle, &gEfiLoadedImageProtocolGuid, (VOID **)&SelfImage);
+      gBS->HandleProtocol (ImageHandle, &gEfiLoadedImageProtocolGuid, (VOID **)&BootImage);
+      gST->ConOut->SetCursorPosition (gST->ConOut, 0, 0);
+      AsciiPrint ("[woa] BdsDxe base=%p size=%x\n", SelfImage ? SelfImage->ImageBase : NULL, SelfImage ? SelfImage->ImageSize : 0);
+      AsciiPrint ("[woa] BOOTAA64 base=%p size=%x\n", BootImage ? BootImage->ImageBase : NULL, BootImage ? BootImage->ImageSize : 0);
+      AsciiPrint ("[woa] gBS=%p Alloc=%p EBS=%p\n", gBS, gBS->AllocatePages, gBS->ExitBootServices);
+      AllocBefore = gBS->AllocatePages;
       EfiEventGroupSignal ((EFI_GUID *)&mWoaReadyToBootGuid);
+      AllocAfter = gBS->AllocatePages;
+      AsciiPrint ("[woa] Alloc before=%p after=%p\n", AllocBefore, AllocAfter);
+      gBS->Stall (120 * 1000 * 1000);
       gBS->SetWatchdogTimer (0, 0, 0, NULL);
       ExitDataSize = 0;
       ExitData = NULL;
