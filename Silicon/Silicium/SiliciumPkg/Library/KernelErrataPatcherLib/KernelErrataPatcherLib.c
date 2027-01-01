@@ -29,6 +29,52 @@ extern EFI_PHYSICAL_ADDRESS mWinloadBase;
 extern EFI_PHYSICAL_ADDRESS mWinloadEnd;
 
 STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL *mKepDiagGop = NULL;
+STATIC EFI_PHYSICAL_ADDRESS          mKepFbBase = 0;
+STATIC UINTN                         mKepFbWidth = 0;
+STATIC UINTN                         mKepFbHeight = 0;
+STATIC UINTN                         mKepFbStride = 0;
+
+STATIC
+VOID
+KepCaptureFramebuffer (
+  VOID
+  )
+{
+  if (mKepDiagGop == NULL) {
+    if (EFI_ERROR (gBS->LocateProtocol (&gEfiGraphicsOutputProtocolGuid, NULL, (VOID **)&mKepDiagGop)) ||
+        (mKepDiagGop->Mode == NULL) || (mKepDiagGop->Mode->Info == NULL))
+    {
+      return;
+    }
+  }
+
+  mKepFbBase   = mKepDiagGop->Mode->FrameBufferBase;
+  mKepFbWidth  = mKepDiagGop->Mode->Info->HorizontalResolution;
+  mKepFbHeight = mKepDiagGop->Mode->Info->VerticalResolution;
+  mKepFbStride = mKepDiagGop->Mode->Info->PixelsPerScanLine;
+}
+
+STATIC
+VOID
+KepFillFramebuffer (
+  IN UINT32  Pixel
+  )
+{
+  UINTN  X;
+  UINTN  Y;
+  UINT32 *Row;
+
+  if (mKepFbBase == 0 || mKepFbWidth == 0 || mKepFbHeight == 0 || mKepFbStride == 0) {
+    return;
+  }
+
+  for (Y = 0; Y < mKepFbHeight; Y++) {
+    Row = (UINT32 *)(UINTN)(mKepFbBase + Y * mKepFbStride * sizeof (UINT32));
+    for (X = 0; X < mKepFbWidth; X++) {
+      Row[X] = Pixel;
+    }
+  }
+}
 
 STATIC
 VOID
@@ -124,9 +170,10 @@ KepAllocatePagesHook (
   gBS->Hdr.CRC32 = 0;
   gBS->CalculateCrc32 (gBS, sizeof (EFI_BOOT_SERVICES), &gBS->Hdr.CRC32);
 
-  // [woa-stage] Winload detected: orange + 30s.
+  // [woa-stage] Winload detected: orange + 10s.
+  KepCaptureFramebuffer ();
   KepPaintScreen (255, 128, 0);
-  gBS->Stall (30 * 1000 * 1000);
+  gBS->Stall (10 * 1000 * 1000);
 
   // Show Winload .text Memory Range
   DEBUG ((EFI_D_WARN, "[KEP] Winload .text Memory Range = 0x%p - 0x%p\n", mWinloadBase, mWinloadEnd));
@@ -167,14 +214,18 @@ KepExitBootServicesHook (
   gBS->Hdr.CRC32 = 0;
   gBS->CalculateCrc32 (gBS, sizeof (EFI_BOOT_SERVICES), &gBS->Hdr.CRC32);
 
-  // [woa-stage] ExitBootServices reached: blue + 30s.
+  // Save the current framebuffer before boot services disappear.
+  KepCaptureFramebuffer ();
+
+  // EBS reached WITHOUT winload detection: final colour red.
+  if (mWinloadBase == 0 || mWinloadEnd == 0) {
+    KepPaintScreen (255, 0, 0);
+    return mOrigExitBootServices (ImageHandle, MapKey);
+  }
+
+  // [woa-stage] Winload detected, EBS reached: blue + 30s.
   KepPaintScreen (0, 0, 255);
   gBS->Stall (30 * 1000 * 1000);
-
-  // Verify Winload Memory Range
-  if (mWinloadBase == 0 || mWinloadEnd == 0) {
-    goto exit;
-  }
 
   // Get Platform Shell Code
   GetPlatformShellCode (&ShellCode, &ShellCodeSize);
@@ -200,7 +251,13 @@ KepExitBootServicesHook (
 
 exit:
   // Call Original EBS
-  return gBS->ExitBootServices (ImageHandle, MapKey);
+  Status = mOrigExitBootServices (ImageHandle, MapKey);
+  if (!EFI_ERROR (Status)) {
+    // EBS returned successfully: white. This is written without boot services.
+    KepFillFramebuffer (0xFFFFFFFF);
+  }
+
+  return Status;
 }
 
 VOID
@@ -222,6 +279,7 @@ ReadyToBootHandler (
   gBS->CalculateCrc32 (gBS, sizeof (EFI_BOOT_SERVICES), &gBS->Hdr.CRC32);
 
   // [woa-stage] ReadyToBoot handler installed: yellow + 5s.
+  KepCaptureFramebuffer ();
   KepPaintScreen (255, 255, 0);
   gBS->Stall (5 * 1000 * 1000);
 
